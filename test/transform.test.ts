@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import { transform } from "../src/index.ts";
 
@@ -99,5 +100,16 @@ describe("transform", () => {
         d"
       `);
     });
+  });
+
+  it("jsdocs reports functions without a description", async () => {
+    const result = await transform(
+      `<!-- automd:jsdocs src=./src/undocumented -->\n<!-- /automd -->`,
+      { dir: fileURLToPath(new URL("fixture", import.meta.url)) },
+    );
+
+    expect(result.updates[0]!.result.issues).toEqual([
+      "No description found for `undocumented(name)`",
+    ]);
   });
 });

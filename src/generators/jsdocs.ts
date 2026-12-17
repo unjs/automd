@@ -22,20 +22,27 @@ export const jsdocs = defineGenerator({
       },
     });
 
+    const issues: string[] = [];
+    const lines = _render(
+      schema,
+      args as RenderOptions,
+      Number.parseInt(args.headingLevel) || 2,
+      issues,
+    );
+
     return {
-      contents: _render(schema, args as RenderOptions, Number.parseInt(args.headingLevel) || 2)
-        .join("\n")
-        .replace(/\n{3,}/g, "\n\n"),
+      contents: lines.join("\n").replace(/\n{3,}/g, "\n\n"),
+      issues,
     };
   },
 });
 
 // -- main renderer --
 
-function _render(schema: Schema, opts: RenderOptions, headingLevel: number) {
+function _render(schema: Schema, opts: RenderOptions, headingLevel: number, issues: string[]) {
   const sections = Object.create(null) as Record<string, [string, string[]][]>;
   for (const [key, keySchema] of Object.entries(schema.properties || {})) {
-    const section = _renderSection(key, keySchema, opts, headingLevel + 1);
+    const section = _renderSection(key, keySchema, opts, headingLevel + 1, issues);
     if (!section) {
       continue;
     }
@@ -70,7 +77,13 @@ function _render(schema: Schema, opts: RenderOptions, headingLevel: number) {
 
 // --- section renderer ---
 
-function _renderSection(key: string, schema: Schema, opts: RenderOptions, headingLevel: number) {
+function _renderSection(
+  key: string,
+  schema: Schema,
+  opts: RenderOptions,
+  headingLevel: number,
+  issues: string[],
+) {
   // Parse tag annotations
   const tags = _parseTags(schema.tags);
 
@@ -96,6 +109,9 @@ function _renderSection(key: string, schema: Schema, opts: RenderOptions, headin
   if (schema.type === "function") {
     // Function signature in heading
     heading = `\`${_generateFunctionSig(key, schema)}\``;
+    if (!schema.title && !schema.description) {
+      issues.push(`No description found for ${heading}`);
+    }
   } else if (schema.type !== "object") {
     // JS value
     lines.push(`- **Type**: \`${schema.markdownType || schema.tsType || schema.type}\``);
@@ -120,7 +136,7 @@ function _renderSection(key: string, schema: Schema, opts: RenderOptions, headin
 
   // Add object properties
   if (schema.type === "object") {
-    lines.push(..._render(schema, opts, headingLevel));
+    lines.push(..._render(schema, opts, headingLevel, issues));
   }
 
   return {
